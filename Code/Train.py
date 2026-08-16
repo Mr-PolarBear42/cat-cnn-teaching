@@ -4,15 +4,27 @@ from torch.utils.data import DataLoader
 import torch.nn.functional as F
 from torchvision import transforms
 
-from CNN import CAT_CNN
-from Dataset import Cat_Dataset #type: ignore
+try:
+    from Code.CNN import CAT_CNN
+    from Code.Dataset import Cat_Dataset  # type: ignore
+except ModuleNotFoundError:
+    from CNN import CAT_CNN
+    from Dataset import Cat_Dataset  # type: ignore
 
-def preprocess():
+def preprocess(Eval=False):
     """Returns a simple preproces for the image dataset
 
     Returns:
         torchvision.transforms: A transform for the image dataset
     """
+    if Eval:
+        transform=transforms.Compose([
+            transforms.Resize((256,256)),
+            transforms.ToTensor(),
+            transforms.Normalize(mean=[0.485, 0.456, 0.406], std=[0.229, 0.224, 0.225]),
+        ])
+        return transform
+    
     transform=transforms.Compose([
         transforms.Resize((256,256)),
         transforms.RandomHorizontalFlip(),
@@ -24,7 +36,8 @@ def preprocess():
     ])
     return transform
 
-def create_dataloader(csv_path: str,images_path: str ,batch_size=16,shuffle=True) -> DataLoader:
+
+def create_dataloader(csv_path: str,images_path: str ,batch_size=16,shuffle=True,eval=False) -> DataLoader:
     """Creates a dataloader for training the model
 
     Args:
@@ -36,7 +49,7 @@ def create_dataloader(csv_path: str,images_path: str ,batch_size=16,shuffle=True
     Returns:
         DataLoader: A Dataloader for training
     """
-    dataset=Cat_Dataset(csv_path=csv_path,img_dir=images_path,transform=preprocess())
+    dataset=Cat_Dataset(csv_path=csv_path,img_dir=images_path,transform=preprocess(eval))
     dataloader=DataLoader(
         dataset=dataset,
         batch_size=batch_size,
@@ -68,3 +81,38 @@ def train_model(model,dataloader,epochs=10,lr=1e-3):
         
     print(f"Training has finished after {epochs} epochs.")
     return model
+
+def train_from_scratch(epochs: int = 10):
+    # Define paths
+    csv_path = "Dataset/images.csv"
+    img_dir = "Dataset/images"
+    
+    # Create and dataloader
+    dataloader = create_dataloader(csv_path=csv_path, images_path=img_dir, batch_size=8, shuffle=True)
+    
+    # Initialize model
+    model = CAT_CNN()
+    
+    
+    print("Starting training...")
+    # Train the model
+    model=train_model(model, dataloader, epochs=epochs)
+    model_path = "cat_cnn_model.pth"
+    torch.save(model.state_dict(), model_path)
+
+def train_from_pretrained(model_path: str,epochs: int = 10):
+    # Define paths
+    csv_path = "Dataset/images.csv"
+    img_dir = "Dataset/images"
+    
+    # Create and dataloader
+    dataloader = create_dataloader(csv_path=csv_path, images_path=img_dir, batch_size=32, shuffle=True)
+    
+    # Initialize model
+    model = CAT_CNN()
+    model.load_state_dict(torch.load(model_path))
+    
+    print("Starting training from pre-trained model...")
+    # Train the model
+    model=train_model(model, dataloader, epochs=epochs)
+    torch.save(model.state_dict(), model_path)
