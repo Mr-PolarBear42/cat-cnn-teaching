@@ -3,3 +3,4 @@ Dataset
 Tests/__pycache__
 Code/__pycache__
 .pytest_cache
+*.pth
